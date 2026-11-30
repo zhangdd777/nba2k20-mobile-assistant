@@ -1,0 +1,56 @@
+name: Build NBA2K20 Patched APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Setup Java
+      uses: actions/setup-java@v3
+      with:
+        java-version: '11'
+        distribution: 'temurin'
+        
+    - name: Setup Zig
+      uses: goto-bus-stop/setup-zig@v2
+      with:
+        version: 0.14.1
+
+    - name: Download Android tools
+      run: |
+        wget https://dl.google.com/android/repository/build-tools_r34-linux.zip
+        unzip build-tools_r34-linux.zip
+        echo "BUILD_TOOLS=$(pwd)/android-14" >> $GITHUB_ENV
+        wget https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.2.42/r8-8.2.42.jar
+        echo "R8_JAR=$(pwd)/r8-8.2.42.jar" >> $GITHUB_ENV
+
+    - name: Create local_config.json
+      run: |
+        cat << 'EOF' > local_config.json
+        {
+          "zig": "zig",
+          "android_jar": "/usr/local/lib/android/sdk/platforms/android-33/android.jar",
+          "r8_jar": "r8-8.2.42.jar",
+          "java_bin": "/usr/lib/jvm/temurin-11-jdk-amd64/bin",
+          "build_tools": "android-14",
+          "base_apk": "base/base.apk",
+          "keystore": "my-key.p12",
+          "keystore_password": "123456",
+          "key_alias": "nba2k20"
+        }
+        EOF
+
+    - name: Generate Keys
+      run: |
+        keytool -genkeypair -keystore my-key.p12 -storetype PKCS12 -alias nba2k20 -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Test"
+
+    - name: Build APK
+      run: |
+        python build.py
+        
+    - name: Upload APK
+      uses: actions/upload-artifact@v3
+      with:
+        name: patched-apk
+        path: out/NBA2K20-助手.apk
