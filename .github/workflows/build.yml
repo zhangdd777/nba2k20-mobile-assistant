@@ -1,19 +1,20 @@
 name: Build NBA2K20 Patched APK
 on: [push, workflow_dispatch]
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
     
     - name: Setup Java
-      uses: actions/setup-java@v3
+      uses: actions/setup-java@v4
       with:
         java-version: '11'
         distribution: 'temurin'
         
     - name: Setup Zig
-      uses: goto-bus-stop/setup-zig@v2
+      uses: mlugg/setup-zig@v1
       with:
         version: 0.14.1
 
@@ -25,15 +26,21 @@ jobs:
         wget https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.2.42/r8-8.2.42.jar
         echo "R8_JAR=$(pwd)/r8-8.2.42.jar" >> $GITHUB_ENV
 
+    - name: Combine split APK
+      run: |
+        mkdir -p base
+        cat base.apk.part-* > base/base.apk
+        ls -lh base/base.apk
+
     - name: Create local_config.json
       run: |
         cat << 'EOF' > local_config.json
         {
           "zig": "zig",
-          "android_jar": "/usr/local/lib/android/sdk/platforms/android-33/android.jar",
-          "r8_jar": "r8-8.2.42.jar",
-          "java_bin": "/usr/lib/jvm/temurin-11-jdk-amd64/bin",
-          "build_tools": "android-14",
+          "android_jar": "$ANDROID_HOME/platforms/android-33/android.jar",
+          "r8_jar": "${{ env.R8_JAR }}",
+          "java_bin": "$JAVA_HOME/bin",
+          "build_tools": "${{ env.BUILD_TOOLS }}",
           "base_apk": "base/base.apk",
           "keystore": "my-key.p12",
           "keystore_password": "123456",
@@ -50,7 +57,7 @@ jobs:
         python build.py
         
     - name: Upload APK
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: patched-apk
         path: out/NBA2K20-助手.apk
